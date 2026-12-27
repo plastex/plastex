@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 from plasTeX.TeX import TeX
 
 from helpers.utils import compare_output
@@ -44,6 +44,34 @@ def testIfCat():
 
 def testIfX():
     compare_output(r'\ifx!!bye\else text\fi\ifx!( one\else two\fi')
+
+@pytest.mark.parametrize('source', [
+    r'\foo\ifx a a \fi\baz',
+    r'\foo\ifx\unknownone\unknowntwo\fi\baz',
+    r'\foo\ifx{\ifx aa\fi\innerunknown}{ab}\fi\baz',
+    r'\def\pair{ab}\foo\ifx\pair{a}\fi\baz',
+])
+def test_ifx_warnings(monkeypatch, source):
+    warning = Mock()
+    monkeypatch.setattr('plasTeX.Context.log.warning', warning)
+    TeX().input(source).parse()
+    assert warning.call_args_list == [
+        call('unrecognized command/environment: %s', 'foo'),
+        call('unrecognized command/environment: %s', 'baz'),
+    ]
+
+def test_ifx_preserves_disabled_warnings():
+    tex = TeX()
+    tex.ownerDocument.context.warnOnUnrecognized = False
+    tex.input(r'\ifx a a\fi').parse()
+    assert not tex.ownerDocument.context.warnOnUnrecognized
+
+def test_xtoken_restores_warnings_on_error(monkeypatch):
+    tex = TeX().input('a')
+    monkeypatch.setattr(tex, 'expandTokens', Mock(side_effect=ValueError))
+    with pytest.raises(ValueError):
+        tex.readArgument(type='XToken')
+    assert tex.ownerDocument.context.warnOnUnrecognized
 
 # This is defined to be unconditionally false
 @pytest.mark.xfail
