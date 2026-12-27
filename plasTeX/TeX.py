@@ -682,23 +682,24 @@ class TeX(object):
                 return tok, tok.source
 
         if type in ['XTok','XToken']:
-            self.ownerDocument.context.warnOnUnrecognized = False
             for t in self.itertokens():
-                if t.catcode == Token.CC_BGROUP:
-                    self.pushToken(t)
-                    toks, source = self.readToken(True)
-                    if len(toks) == 1:
-                        ParameterCommand.enable()
-                        return toks[0], toks[0].source
+                context = self.ownerDocument.context
+                warn = context.warnOnUnrecognized
+                context.warnOnUnrecognized = False
+                try:
+                    if t.catcode == Token.CC_BGROUP:
+                        self.pushToken(t)
+                        toks, source = self.readToken(True)
+                        if len(toks) != 1:
+                            return toks, source
+                    else:
+                        toks = self.expandTokens([t], parentNode=parentNode)
+                        if len(toks) != 1:
+                            return toks, self.source(toks)
+                    return toks[0], toks[0].source
+                finally:
+                    context.warnOnUnrecognized = warn
                     ParameterCommand.enable()
-                    return toks, source
-                else:
-                    toks = self.expandTokens([t], parentNode=parentNode)
-                    if len(toks) == 1:
-                        ParameterCommand.enable()
-                        return toks[0], toks[0].source
-                    ParameterCommand.enable()
-                    return toks, self.source(toks)
 
         # Definition argument string
         if type in ['Args']:
